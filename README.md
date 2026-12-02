@@ -67,9 +67,22 @@ one folder only: `newman run reqres_clone.postman_collection.json --folder CHAIN
 
 other port: `newman run reqres_clone.postman_collection.json --env-var base_url=http://localhost:8000`
 
+## moving between Postman and Bruno
+
+both collections are the same 29 requests and 60 tests, and each direction is one command.
+
+| you want | command | result |
+| --- | --- | --- |
+| Bruno to Postman | `python3 scripts/port.py` | regenerates `reqres_clone.postman_collection.json` from the `.bru` files |
+| Postman to Bruno | `node scripts/to_bruno.js` | writes `.bru` files to `from_postman/` (or to a folder you name: `node scripts/to_bruno.js reqres_clone.postman_collection.json ../somewhere`) |
+| prove both are still the same | `./scripts/roundtrip_check.sh` | converts back in a temp folder, runs newman and bru, and says SAME or DIFFERENT |
+
+`to_bruno.js` uses the converter that Bruno publishes (`@usebruno/converters`, the same node packages as `port.py`), so an edit made in Postman and exported as a collection v2.1 JSON can come back to Bruno. what you will see in the converted files: requests are numbered again inside each folder, a `post-response` script is written into the `tests` block (it still runs, in the same order), and every request gets a `docs` line from the Postman description. the checked result: `bru run reqres -r --env local` on the converted folder gives 29 requests and 60 tests passed, the same as the original. the environment (`environments/local.bru`) is not in the Postman JSON, copy it from the Bruno repository.
+
 ## how to read the code
 
-- `reqres_clone.postman_collection.json`: the collection. generated, do not edit by hand.
+- `reqres_clone.postman_collection.json`: the collection. generated from the Bruno files; if you edit it in Postman, bring it back to Bruno with `scripts/to_bruno.js` (see above) or the next `port.py` run overwrites your edit.
+- `scripts/to_bruno.js` and `scripts/roundtrip_check.sh`: the way back to Bruno and the check that both stay the same (see above).
 - `scripts/port.py`: regenerates the JSON from the `.bru` files of the Bruno collection. it parses them with `@usebruno/lang` (node) and rewrites the scripts: `bru.setVar` -> `pm.variables.set`, `res.getStatus()` -> `pm.response.code`, `res.getBody()` -> `pm.response.json()`, `expect`/`test` -> `pm.expect`/`pm.test`. by default it reads `../bruno_collection/reqres` (a clone of https://github.com/ClasherGeek77/bruno_collection next to this one) and expects the node module in `~/.local/node_modules/@usebruno/lang`; override with `BRUNO_COLLECTION=<path>` and `USEBRUNO_LANG=<path>`. most readers never need it.
 - URLs in the JSON are plain strings on purpose: an object URL with an empty `query` array shadows the raw string in newman.
 
